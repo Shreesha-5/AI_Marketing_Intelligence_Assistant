@@ -63,8 +63,11 @@ def make_handler(site):
 def serve(monkeypatch):
     """serve(site_dict) -> base URL. Private hosts are allowed ONLY inside tests."""
     monkeypatch.setenv("ALLOW_PRIVATE_HOSTS", "1")
-    for v in ("LLM_API_KEY", "GEMINI_API_KEY", "REQUIRE_LLM", "LLM_PROVIDER"):
+    # Isolate tests from the developer's machine: no real LLM key, and no HTTP proxy for localhost.
+    for v in ("LLM_API_KEY", "GEMINI_API_KEY", "REQUIRE_LLM", "LLM_PROVIDER",
+              "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
         monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     servers = []
 
     def _serve(site=None):

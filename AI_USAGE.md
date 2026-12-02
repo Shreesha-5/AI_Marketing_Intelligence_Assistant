@@ -10,6 +10,8 @@
 3. **A cleanup command killed its own shell.** `pkill -f "9100"` matched the command line of the very shell running it, and an earlier run with background servers hung until the 300 s timeout. Noticed from the empty output/timeout; fixed with `setsid nohup` and `timeout`.
 4. **No internet in the AI's sandbox.** It could not crawl a real site or call Gemini, so the live call was unverified until I ran `scripts/check_llm.py`, and `RESULTS.md` came from running `scripts/generate_results.py` myself.
 
+5. **Tests passed for the AI but failed on my machine.** The AI reported "45 passed" from its sandbox; on my laptop 16 failed with `start page returned HTTP 503`. Cause: my shell had an `HTTP_PROXY` variable, httpx sent localhost requests through it, and the proxy answered 503. Noticed by reading the pytest output (even a closed port returned 503, which pointed at something between the crawler and the server). Fixed by isolating tests from proxy env vars, disabling proxy use in dev mode, and adding a regression test.
+
 ## One part I wrote or checked without AI, and why
 > **EDIT THIS - it must be true for you.** Example: "I read the title/meta length rule and the 5 metric formulas by hand and recomputed the overall score on a calculator, because the numbers are the core of the product."
 

@@ -5,7 +5,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from .urls import InvalidURLError, assert_public_host
+from .urls import InvalidURLError, allow_private_hosts, assert_public_host
 
 USER_AGENT = "SEOAuditBot/1.0 (marketing audit assignment)"
 MAX_REDIRECTS = 5
@@ -29,6 +29,9 @@ class Fetcher:
         self.client = httpx.Client(
             timeout=timeout,
             follow_redirects=False,
+            # Honour HTTP(S)_PROXY for real public sites, but NOT in dev mode (ALLOW_PRIVATE_HOSTS):
+            # localhost must never be sent through a proxy, which would answer 502/503 for it.
+            trust_env=not allow_private_hosts(),
             headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml,*/*;q=0.5"},
         )
 
