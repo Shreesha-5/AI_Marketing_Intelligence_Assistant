@@ -15,7 +15,8 @@ if not key:
 try:
     raw = llm._post_chat("- [title_meta] Title and meta description: FAIL, score 50/100. 1 of 3 pages are ok.")
     acts = llm.parse_actions(raw)
+    print(f"Model that answered: {getattr(llm._used, 'model', model)}")
     print("OK - real LLM replied with", len(acts), "action(s). First:", acts[0]["title"])
 except Exception as e:
     body = getattr(getattr(e, "response", None), "text", "")
-    sys.exit(f"FAILED: {type(e).__name__}: {e}\n{body[:400]}\nTip: if 404, the model name may have changed - set LLM_MODEL in .env to one listed in AI Studio.")
+    sys.exit(f"FAILED: {type(e).__name__}: {e}\n{body[:400]}\nTip: 401/403 = bad key; 404 = model names changed - set LLM_MODEL in .env to a stable model from https://ai.google.dev/gemini-api/docs/models")

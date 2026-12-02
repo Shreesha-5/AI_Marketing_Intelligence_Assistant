@@ -8,6 +8,8 @@ fails/returns junk, a deterministic rule-based plan is returned and labelled as 
 import json
 import os
 import re
+import threading
+import time
 from typing import List, Optional
 from urllib.parse import urlsplit
 
@@ -17,6 +19,21 @@ from .crawler import AuditError
 from .metrics import WEIGHTS
 
 MAX_ACTIONS = 6
+# Stable Gemini API models (checked against ai.google.dev/gemini-api/docs/models, Dec 2026). Model names change over
+# time, so everything here is overridable with LLM_MODEL / LLM_FALLBACK_MODELS in .env.
+DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
+DEFAULT_FALLBACK_MODELS = "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+TRANSIENT = {429, 500, 502, 503, 504}   # "try again / try another model" statuses
+_used = threading.local()                # which model actually answered (for honest reporting)
+
+
+def gemini_models(primary: str) -> List[str]:
+    extra = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", DEFAULT_FALLBACK_MODELS).split(",") if m.strip()]
+    out = []
+    for m in [primary] + extra:
+        if m not in out:
+            out.append(m)
+    return out
 KNOWN_IDS = set(WEIGHTS)
 
 SYSTEM_PROMPT = (
@@ -35,7 +52,7 @@ def _config():
     provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
     if provider == "gemini":
         key = (os.getenv("GEMINI_API_KEY") or os.getenv("LLM_API_KEY") or "").strip()
-        model = os.getenv("LLM_MODEL", "gemini-2.5-flash")
+        model = os.getenv("LLM_MODEL", DEFAULT_GEMINI_MODEL)
         return provider, "https://generativelanguage.googleapis.com/v1beta", key, model, False
     base = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
     key = os.getenv("LLM_API_KEY", "").strip()
@@ -62,20 +79,32 @@ def _post_chat(findings: str) -> str:
     """Send findings to the configured LLM and return its raw text reply."""
     provider, base, key, model, _ = _config()
     if provider == "gemini":
-        r = httpx.post(
-            f"{base}/models/{model}:generateContent",
-            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json={
-                "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-                "contents": [{"role": "user", "parts": [{"text": findings}]}],
-                "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json",
-                                     "maxOutputTokens": 4096},
-            },
-            timeout=60,
-        )
-        r.raise_for_status()
-        parts = r.json()["candidates"][0]["content"]["parts"]
-        return "".join(p.get("text", "") for p in parts)
+        body = {
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "contents": [{"role": "user", "parts": [{"text": findings}]}],
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json", "maxOutputTokens": 4096},
+        }
+        headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
+        last_err = None
+        for m in gemini_models(model):
+            for attempt in range(2):                      # one quick retry on the same model
+                try:
+                    r = httpx.post(f"{base}/models/{m}:generateContent", headers=headers, json=body, timeout=60)
+                    r.raise_for_status()
+                    parts = r.json()["candidates"][0]["content"]["parts"]
+                    _used.model = m
+                    return "".join(p.get("text", "") for p in parts)
+                except httpx.HTTPStatusError as e:
+                    last_err = e
+                    code = e.response.status_code
+                    if code in TRANSIENT and attempt == 0:
+                        time.sleep(1.5)
+                        continue
+                    if code in TRANSIENT or code == 404:  # overloaded or retired model -> try the next model
+                        break
+                    raise                                  # 400/401/403: bad key or request - another model won't help
+        raise last_err
+
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     body = {"model": model, "temperature": 0.2, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": findings}]}
@@ -147,6 +176,7 @@ def build_action_plan(metrics: List[dict], overall: dict, use_llm: bool = True) 
         return _fallback(metrics, "No API key configured (set GEMINI_API_KEY in .env), so a rule-based list was used.")
     try:
         actions = parse_actions(_post_chat(build_findings(metrics, overall)))
-        return {"source": "llm", "model": f"{provider}:{model}", "note": None, "actions": actions}
+        used = getattr(_used, "model", model) if provider == "gemini" else model
+        return {"source": "llm", "model": f"{provider}:{used}", "note": None, "actions": actions}
     except Exception as e:  # network error, bad status, bad JSON... don't crash the audit unless strict mode
         return _fallback(metrics, f"LLM call failed ({type(e).__name__}); rule-based list used instead.")
