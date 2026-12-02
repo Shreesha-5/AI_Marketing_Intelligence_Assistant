@@ -8,7 +8,7 @@
 5. **Broken link** = internal `<a href>` whose final status (after redirects) is 4xx/5xx; HEAD first, GET if HEAD is refused. Network failures/timeouts are listed separately as "unreachable", not "broken", because the brief defines broken as 4xx/5xx.
 6. **No JavaScript execution.** Sites that build pages in the browser would show false failures, so the chosen site must be server-rendered.
 7. **SSRF protection** (not in brief): the API fetches arbitrary URLs, so private/internal addresses are rejected, including on redirects. Dev/test only: `ALLOW_PRIVATE_HOSTS=1`.
-8. **Rule-based fallback**: if the LLM is unconfigured or fails, a deterministic action list is returned and labelled, so the audit never fails because of the LLM.
+8. **LLM = Gemini (native API).** `REQUIRE_LLM=1` makes an LLM failure an explicit HTTP 503 so a non-LLM list is never passed off as LLM output. With it unset, a labelled rule-based fallback keeps the audit alive.
 
 ## Unclear or missing in the brief, and how I resolved it
 - "Pass rule" for a whole site vs a page: see 3. "Good/bad" for my metrics: thresholds written in each metric's `pass_rule`.

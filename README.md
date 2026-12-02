@@ -15,9 +15,13 @@ pip install -r requirements.txt
 cp .env.example .env                 # Windows: copy .env.example .env
 ```
 
-**Enable the LLM (free):** create a free key at <https://console.groq.com> (or Gemini at <https://aistudio.google.com>),
-put it in `.env` as `LLM_API_KEY=...`. Local Ollama needs no key (see `.env.example`).
-Without a key the app still works; the action list is then produced by simple rules and labelled `rule_based_fallback`.
+**Enable Gemini (free):**
+1. Go to <https://aistudio.google.com/apikey>, sign in with a Google account, click *Create API key*.
+2. Open `.env` and set `GEMINI_API_KEY=<your key>` (leave `REQUIRE_LLM=1`: if Gemini fails you get an explicit error, never a silent non-LLM list).
+3. Check it works: `python scripts/check_llm.py` should print `OK - real LLM replied ...`.
+   If it says 404/model not found, set `LLM_MODEL` in `.env` to a current model name shown in AI Studio.
+
+Other providers (Groq, Ollama) are supported via `LLM_PROVIDER=openai` (see `.env.example`).
 
 ## 2. Run
 
@@ -34,7 +38,7 @@ uvicorn app.main:app --reload --port 8000
 ## 3. Tests
 
 ```bash
-python -m pytest -q        # 41 tests, offline (they crawl a fake site on localhost), about 8 s
+python -m pytest -q        # 45 tests, offline (they crawl a fake website on localhost; Gemini request/response handling is checked with a stand-in HTTP layer - the live Gemini call is checked by `scripts/check_llm.py`), about 8 s
 ```
 Covers valid input, invalid input (bad scheme, empty, missing field, out-of-range, private hosts, unreachable site, 404
 start page, non-HTML), edge cases (redirect loop, robots.txt 503/missing/disallow, crawl limit, boundary lengths,
@@ -87,5 +91,5 @@ Key rule: `metrics` and `overall` are finished **before** the LLM is called, and
 
 ## 7. Known limitations
 No JavaScript rendering (use server-rendered sites); samples up to `max_pages` pages; sequential crawl; robots.txt
-wildcards in paths are not interpreted; the real LLM call was not exercised in automated tests (it is mocked).
+wildcards in paths are not interpreted; automated tests never call Google, so verify the live call with `scripts/check_llm.py`.
 See `DECISIONS.md` and `AI_USAGE.md`.

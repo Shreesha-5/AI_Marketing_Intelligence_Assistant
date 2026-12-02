@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .crawler import AuditError
 from .metrics import WEIGHTS
 
 MAX_ACTIONS = 6
@@ -30,11 +31,21 @@ SYSTEM_PROMPT = (
 
 
 def _config():
+    """Provider 'gemini' (default, Google's native API) or 'openai' (any OpenAI-compatible: Groq, Ollama...)."""
+    provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+    if provider == "gemini":
+        key = (os.getenv("GEMINI_API_KEY") or os.getenv("LLM_API_KEY") or "").strip()
+        model = os.getenv("LLM_MODEL", "gemini-2.5-flash")
+        return provider, "https://generativelanguage.googleapis.com/v1beta", key, model, False
     base = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
     key = os.getenv("LLM_API_KEY", "").strip()
     model = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
     local = (urlsplit(base).hostname or "") in {"localhost", "127.0.0.1"}
-    return base, key, model, local
+    return provider, base, key, model, local
+
+
+def require_llm() -> bool:
+    return os.getenv("REQUIRE_LLM", "").strip().lower() in {"1", "true", "yes"}
 
 
 def build_findings(metrics: List[dict], overall: dict) -> str:
@@ -48,13 +59,27 @@ def build_findings(metrics: List[dict], overall: dict) -> str:
 
 
 def _post_chat(findings: str) -> str:
-    base, key, model, local = _config()
+    """Send findings to the configured LLM and return its raw text reply."""
+    provider, base, key, model, _ = _config()
+    if provider == "gemini":
+        r = httpx.post(
+            f"{base}/models/{model}:generateContent",
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={
+                "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+                "contents": [{"role": "user", "parts": [{"text": findings}]}],
+                "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json",
+                                     "maxOutputTokens": 4096},
+            },
+            timeout=60,
+        )
+        r.raise_for_status()
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts)
     headers = {"Authorization": f"Bearer {key}"} if key else {}
-    body = {
-        "model": model, "temperature": 0.2, "response_format": {"type": "json_object"},
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": findings}],
-    }
-    r = httpx.post(f"{base}/chat/completions", json=body, headers=headers, timeout=45)
+    body = {"model": model, "temperature": 0.2, "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": findings}]}
+    r = httpx.post(f"{base}/chat/completions", json=body, headers=headers, timeout=60)
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"]
 
@@ -107,19 +132,21 @@ def fallback_actions(metrics: List[dict]) -> List[dict]:
     return out
 
 
+def _fallback(metrics, note, error_if_required=True):
+    if require_llm() and error_if_required:
+        # Strict mode: never present a rule-based list as if an LLM wrote it.
+        raise AuditError(f"LLM required but unavailable: {note}", 503, "llm_unavailable")
+    return {"source": "rule_based_fallback", "model": None, "note": note, "actions": fallback_actions(metrics)}
+
+
 def build_action_plan(metrics: List[dict], overall: dict, use_llm: bool = True) -> dict:
-    base, key, model, local = _config()
+    provider, base, key, model, local = _config()
     if not use_llm:
-        return {"source": "rule_based_fallback", "model": None, "note": "LLM disabled for this request.",
-                "actions": fallback_actions(metrics)}
+        return _fallback(metrics, "LLM disabled for this request.", error_if_required=False)
     if not key and not local:
-        return {"source": "rule_based_fallback", "model": None,
-                "note": "No LLM_API_KEY configured, so a rule-based list was used. See README to enable the LLM.",
-                "actions": fallback_actions(metrics)}
+        return _fallback(metrics, "No API key configured (set GEMINI_API_KEY in .env), so a rule-based list was used.")
     try:
         actions = parse_actions(_post_chat(build_findings(metrics, overall)))
-        return {"source": "llm", "model": model, "note": None, "actions": actions}
-    except Exception as e:  # network error, bad status, bad JSON... never fail the whole audit because of the LLM
-        return {"source": "rule_based_fallback", "model": None,
-                "note": f"LLM call failed ({type(e).__name__}); rule-based list used instead.",
-                "actions": fallback_actions(metrics)}
+        return {"source": "llm", "model": f"{provider}:{model}", "note": None, "actions": actions}
+    except Exception as e:  # network error, bad status, bad JSON... don't crash the audit unless strict mode
+        return _fallback(metrics, f"LLM call failed ({type(e).__name__}); rule-based list used instead.")
