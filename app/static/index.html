@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEO Audit</title>
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1a1a1a}
+ input[type=text]{width:60%;padding:.5rem}button{padding:.5rem 1rem}
+ .card{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}
+ .pass{color:#0a7d2c;font-weight:600}.fail{color:#b42318;font-weight:600}
+ .score{font-size:2.5rem;font-weight:700} small,.muted{color:#666} details{margin-top:.5rem}
+ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #ddd;padding:4px 6px;text-align:left;word-break:break-all}
+ #err{color:#b42318}
+</style></head><body>
+<h1>SEO Audit</h1>
+<p>Enter a website. The crawler measures five SEO metrics; the LLM only writes the action list.</p>
+<input id="url" type="text" placeholder="https://example.com" value="">
+<label>Max pages <input id="max" type="number" min="1" max="100" value="20" style="width:4rem"></label>
+<button id="go">Run audit</button>
+<p id="status" class="muted"></p><p id="err"></p><div id="out"></div>
+<script>
+// Everything from the audited site is UNTRUSTED. We only ever use textContent (never innerHTML) => no XSS.
+function el(tag, text, cls){const e=document.createElement(tag); if(text!==undefined) e.textContent=text; if(cls) e.className=cls; return e;}
+function table(headers, rows){const t=el('table'); const h=el('tr'); headers.forEach(x=>h.append(el('th',x))); t.append(h);
+  rows.forEach(r=>{const tr=el('tr'); r.forEach(c=>tr.append(el('td',c===null||c===undefined?'':String(c)))); t.append(tr);}); return t;}
+function detailTable(m){
+  const d=m.details;
+  if(m.id==='title_meta') return table(['Page','Title','Len','Status','Meta desc','Len','Status'],d.map(r=>[r.page,r.title,r.title_length,r.title_status,r.meta_description,r.meta_description_length,r.meta_description_status]));
+  if(m.id==='broken_links') return table(['Found on page','Broken link','HTTP'],d.broken.map(b=>[b.page,b.link,b.status]));
+  if(m.id==='h1_structure') return table(['Page','H1 count','OK'],d.map(r=>[r.page,r.h1_count,r.passed]));
+  if(m.id==='structured_data') return table(['Page','Valid blocks','Invalid','Types'],d.map(r=>[r.page,r.valid_blocks,r.invalid_blocks,r.types.join(', ')]));
+  if(m.id==='ai_crawler_access') return table(['Bot','Allowed'],d.bots.map(b=>[b.bot,b.allowed]));
+  return el('pre',JSON.stringify(d,null,2));
+}
+document.getElementById('go').onclick=async()=>{
+  const out=document.getElementById('out'), err=document.getElementById('err'), st=document.getElementById('status');
+  out.replaceChildren(); err.textContent=''; st.textContent='Crawling... this can take up to a minute.';
+  try{
+    const resp=await fetch('/audit',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url:document.getElementById('url').value,max_pages:parseInt(document.getElementById('max').value)||20})});
+    const r=await resp.json(); st.textContent='';
+    if(!resp.ok){err.textContent='Error '+resp.status+': '+(r.error?r.error.message:JSON.stringify(r)); return;}
+    const top=el('div',undefined,'card');
+    top.append(el('div',r.overall.score+' / 100  (grade '+r.overall.grade+')','score'));
+    top.append(el('div',r.final_url+' - '+r.crawl.pages_crawled+' pages crawled'+(r.crawl.truncated?' (limit reached, more pages exist)':''),'muted'));
+    out.append(top);
+    r.metrics.forEach(m=>{
+      const c=el('div',undefined,'card');
+      c.append(el('h3',m.name+' - '+m.score+'/100 (weight '+m.weight+')'));
+      c.append(el('div',m.passed?'PASS':'FAIL',m.passed?'pass':'fail'));
+      c.append(el('p',m.summary));
+      const dd=el('details'); dd.append(el('summary','Why it matters, how measured, pass rule'));
+      dd.append(el('p','Why: '+m.why_it_matters)); dd.append(el('p','Measured: '+m.how_measured)); dd.append(el('p','Pass rule: '+m.pass_rule)); c.append(dd);
+      const d2=el('details'); d2.append(el('summary','Details')); d2.append(detailTable(m)); c.append(d2);
+      out.append(c);
+    });
+    const ap=el('div',undefined,'card'); ap.append(el('h3','Action list this week'));
+    ap.append(el('div','Source: '+r.action_plan.source+(r.action_plan.model?' ('+r.action_plan.model+')':'')+(r.action_plan.note?' - '+r.action_plan.note:''),'muted'));
+    const ol=el('ol'); r.action_plan.actions.forEach(a=>{const li=el('li'); li.append(el('strong',a.title+(a.effort?' ['+a.effort+' effort]':'')));
+      li.append(el('div','Why: '+a.why)); li.append(el('div','How: '+a.how)); ol.append(li);}); ap.append(ol); out.append(ap);
+    const raw=el('details'); raw.append(el('summary','Raw JSON')); raw.append(el('pre',JSON.stringify(r,null,2))); out.append(raw);
+  }catch(e){st.textContent=''; err.textContent='Request failed: '+e;}
+};
+</script></body></html>
