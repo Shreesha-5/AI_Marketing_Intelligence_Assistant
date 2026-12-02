@@ -50,3 +50,17 @@ def test_all_models_down_raises(monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda url, **kw: resp(503))
     with pytest.raises(httpx.HTTPStatusError):
         llm._post_chat("f")
+
+
+def test_timeout_is_retried_then_next_model_used(monkeypatch):
+    calls = []
+
+    def fake_post(url, **kw):
+        calls.append(url.split("/models/")[1].split(":")[0])
+        if "model-a" in url:
+            raise httpx.ReadTimeout("slow")
+        return resp(200, OK)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    llm._post_chat("f")
+    assert calls == ["model-a", "model-a", "model-b"] and llm._used.model == "model-b"

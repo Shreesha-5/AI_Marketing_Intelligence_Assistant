@@ -89,7 +89,7 @@ def _post_chat(findings: str) -> str:
         for m in gemini_models(model):
             for attempt in range(2):                      # one quick retry on the same model
                 try:
-                    r = httpx.post(f"{base}/models/{m}:generateContent", headers=headers, json=body, timeout=60)
+                    r = httpx.post(f"{base}/models/{m}:generateContent", headers=headers, json=body, timeout=30)
                     r.raise_for_status()
                     parts = r.json()["candidates"][0]["content"]["parts"]
                     _used.model = m
@@ -103,6 +103,12 @@ def _post_chat(findings: str) -> str:
                     if code in TRANSIENT or code == 404:  # overloaded or retired model -> try the next model
                         break
                     raise                                  # 400/401/403: bad key or request - another model won't help
+                except httpx.TransportError as e:          # timeout / connection problem: retry, then next model
+                    last_err = e
+                    if attempt == 0:
+                        time.sleep(1.5)
+                        continue
+                    break
         raise last_err
 
     headers = {"Authorization": f"Bearer {key}"} if key else {}
