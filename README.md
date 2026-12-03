@@ -8,7 +8,7 @@ code), then asks an LLM to turn the findings into a **short prioritised action l
 Requires Python 3.10+.
 
 ```bash
-git clone <your-repo-url> seo-audit && cd seo-audit
+git clone https://github.com/Shreesha-5/AI_Marketing_Intelligence_Assistant seo-audit && cd seo-audit
 python -m venv .venv
 source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
