@@ -1,3 +1,6 @@
+**#Demo video**:https://drive.google.com/drive/folders/1OMDLlCP4D72_1PueHw0yWMResnBzdoyk?usp=drive_link
+
+
 # AI Marketing Intelligence Assistant - SEO Audit
 
 Enter a product website URL. The app crawls it and reports **five SEO metrics + an overall score** (all computed by
