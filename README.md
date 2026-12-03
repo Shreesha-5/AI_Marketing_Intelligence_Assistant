@@ -94,4 +94,3 @@ Key rule: `metrics` and `overall` are finished **before** the LLM is called, and
 No JavaScript rendering (use server-rendered sites); samples up to `max_pages` pages; sequential crawl; robots.txt
 wildcards in paths are not interpreted; automated tests never call Google, so verify the live call with `scripts/check_llm.py`.
 See `DECISIONS.md` and `AI_USAGE.md`.
-# AI_Marketing_Intelligence_Assistant

@@ -7,7 +7,7 @@
 Plausible is a real product website. Its pages are server-rendered, so the crawler can read headings, titles and structured data in the HTML. Its robots.txt allows crawlers, and I expected a mixed result worth analysing.
 
 ## SEO report
-Audited at 2026-12-03T01:53:30+00:00 (UTC). Pages crawled: 30 (limit 30, limit reached - more pages exist).
+Audited at 2026-12-03T02:24:08+00:00 (UTC). Pages crawled: 30 (limit 30, limit reached - more pages exist).
 
 ### Overall SEO score: **80.7 / 100 (grade B)**
 
@@ -78,16 +78,16 @@ Top issues:
 - **Pass rule:** All listed AI crawlers allowed. (Blocking training bots can be a deliberate choice; this metric flags it.)
 - **Result:** 6 of 6 AI crawlers are allowed.
 
-## Prioritised action list (source: llm, model gemini:gemini-3.5-flash-lite)
+## Prioritised action list (source: llm, model gemini:gemini-4-hydrogen)
 
-1. **Shorten page titles and meta descriptions** _(effort: low)_
-   - Why: Only 4 out of 30 pages currently have titles and descriptions of the right length, resulting in a failing score of 38.3/100.
-   - How: Update the page titles and meta descriptions for https://plausible.io/, https://plausible.io/simple-web-analytics, and https://plausible.io/lightweight-web-analytics so they fit within the recommended character limits.
-2. **Add an H1 heading to the homepage** _(effort: low)_
-   - Why: The page https://plausible.io/plausible.io currently has 0 H1 headings.
-   - How: Insert a single main H1 heading into the HTML of https://plausible.io/plausible.io.
-3. **Add valid structured data to missing pages** _(effort: medium)_
-   - Why: 5 pages currently lack valid JSON-LD structured data, bringing the structured data score down to 83.3/100.
-   - How: Add valid JSON-LD schema markup to https://status.plausible.io, https://plausible.io/login, https://plausible.io/register, https://plausible.io/login?return_to=%2Fsites, and https://plausible.io/plausible.io.
+1. **Shorten overly long page titles and search descriptions** _(effort: medium)_
+   - Why: Only 4 of 30 pages have a title and meta description of the right length (score 38.3/100). When titles or search descriptions are too long, Google cuts them off in search results, making your links less appealing to click.
+   - How: Edit your page titles and descriptions in your website settings to make them shorter and punchier, starting with the homepage (75-character title), the simple web analytics page (79-character title and 169-character description), and the lightweight web analytics page (79-character title and 162-character description), then review the rest of your 30 pages.
+2. **Add a single main heading to the page missing one** _(effort: low)_
+   - Why: While 29 of 30 pages have exactly one main heading (H1), the page at https://plausible.io/plausible.io has 0 H1 headings. A single clear main heading helps both visitors and search engines quickly understand the page topic.
+   - How: Open https://plausible.io/plausible.io in your page editor and add one clear main headline formatted as an H1 heading.
+3. **Add behind-the-scenes search labels to the pages missing them** _(effort: medium)_
+   - Why: Although 25 of 30 pages have valid structured data (JSON-LD), the remaining audited pages (status.plausible.io, /login, /register, /login?return_to=%2Fsites, and /plausible.io) have none. Adding these labels gives search engines clearer context about what each page is for.
+   - How: Have your web team add valid structured data (such as basic WebPage labels) to those listed pages where appropriate so your site has consistent coverage.
 
 Full machine-readable report: `results.json`.

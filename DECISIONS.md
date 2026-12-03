@@ -17,6 +17,7 @@
 - robots.txt unreachable (5xx): AI access cannot be verified, so it scores 0 with an explicit message rather than assuming "allowed".
 - LLM input contains text from the audited site (prompt-injection risk): wrapped in `<data>` tags and declared untrusted; the LLM output is schema-validated and cannot touch metrics.
 - First target choice: I first tried a large retail site (myntra.com). The crawl timed out, likely because of bot protection and JavaScript-built pages. I chose a smaller server-rendered site, because a crawler without JavaScript would give misleading results on the first one.
+- First target choice: I first tried a large retail site (myntra.com). The crawl timed out, likely because of bot protection and JavaScript-built pages. I chose a smaller server-rendered site, because a crawler without JavaScript would give misleading results on the first one.
 
 ## Three choices I would most want to revisit
 1. **Score weights and thresholds** (80% JSON-LD, one H1) are opinion, not evidence; I would calibrate them against rankings or ask the marketing team.
