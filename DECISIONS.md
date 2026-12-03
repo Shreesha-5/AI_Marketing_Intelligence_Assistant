@@ -11,10 +11,12 @@
 8. **LLM = Gemini (native API).** `REQUIRE_LLM=1` makes an LLM failure an explicit HTTP 503 so a non-LLM list is never passed off as LLM output. With it unset, a labelled rule-based fallback keeps the audit alive.
 
 ## Unclear or missing in the brief, and how I resolved it
+- First target choice: I first tried a large retail site (myntra.com). The crawl timed out, likely because of bot protection and JavaScript-built pages. I chose a smaller server-rendered site, since a crawler without JavaScript would give misleading results on the first one.
 - "Pass rule" for a whole site vs a page: see 3. "Good/bad" for my metrics: thresholds written in each metric's `pass_rule`.
 - Whether blocking AI bots is bad: it can be deliberate (training opt-out). I flag it, never call it an error; bots mix training (GPTBot) and search/answer (OAI-SearchBot, PerplexityBot) crawlers.
 - robots.txt unreachable (5xx): AI access cannot be verified, so it scores 0 with an explicit message rather than assuming "allowed".
 - LLM input contains text from the audited site (prompt-injection risk): wrapped in `<data>` tags and declared untrusted; the LLM output is schema-validated and cannot touch metrics.
+- First target choice: I first tried a large retail site (myntra.com). The crawl timed out, likely because of bot protection and JavaScript-built pages. I chose a smaller server-rendered site, because a crawler without JavaScript would give misleading results on the first one.
 
 ## Three choices I would most want to revisit
 1. **Score weights and thresholds** (80% JSON-LD, one H1) are opinion, not evidence; I would calibrate them against rankings or ask the marketing team.

@@ -22,6 +22,7 @@ cp .env.example .env                 # Windows: copy .env.example .env
    Overloaded model (503)? The app retries and falls back through `LLM_FALLBACK_MODELS`. A 404 means the model name was retired: pick a stable name from <https://ai.google.dev/gemini-api/docs/models> and set `LLM_MODEL` in `.env`.
 
 Other providers (Groq, Ollama) are supported via `LLM_PROVIDER=openai` (see `.env.example`).
+--I ran my audit with `LLM_MODEL=gemini-4-hydrogen` (model names change; see .env.example for the defaults).
 
 ## 2. Run
 
@@ -38,7 +39,7 @@ uvicorn app.main:app --reload --port 8000
 ## 3. Tests
 
 ```bash
-python -m pytest -q        # 50 tests, offline (they crawl a fake website on localhost; Gemini request/response handling is checked with a stand-in HTTP layer - the live Gemini call is checked by `scripts/check_llm.py`), about 8 s
+python -m pytest -q        # 51 tests, offline (they crawl a fake website on localhost; Gemini request/response handling is checked with a stand-in HTTP layer - the live Gemini call is checked by `scripts/check_llm.py`), about 8 s
 ```
 Covers valid input, invalid input (bad scheme, empty, missing field, out-of-range, private hosts, unreachable site, 404
 start page, non-HTML), edge cases (redirect loop, robots.txt 503/missing/disallow, crawl limit, boundary lengths,
